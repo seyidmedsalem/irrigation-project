@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  # 1. Broker MQTT Mosquitto
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: irrigation-mqtt-broker
+    restart: unless-stopped
+    ports:
+      - "1883:1883" # Protocole MQTT standard pour ESP32 et Backend
+      - "9001:9001" # MQTT over WebSockets
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+
+  # 2. Backend API REST + Client MQTT + WebSockets
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: irrigation-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - NODE_ENV=production
+      - JWT_SECRET=${JWT_SECRET:?Définissez JWT_SECRET dans le fichier .env à la racine (voir .env.example)}
+      - MQTT_BROKER_URL=mqtt://mosquitto:1883
+      - DB_FILE=/app/data/database.sqlite
+      - FRONTEND_URL=http://localhost:3000
+    volumes:
+      - backend_data:/app/data
+    depends_on:
+      - mosquitto
+
+  # 3. Frontend Web Dashboard (React + Vite + Nginx)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: irrigation-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  mosquitto_data:
+  mosquitto_log:
+  backend_data:

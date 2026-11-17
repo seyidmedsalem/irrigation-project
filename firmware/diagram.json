@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "author": "Smart Irrigation Team",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_soil",
+      "top": -120,
+      "left": -180,
+      "attrs": { "label": "Capteur Humidite Sol" }
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht22",
+      "top": -120,
+      "left": 120,
+      "attrs": { "temperature": "24.5", "humidity": "55" }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay",
+      "top": 200,
+      "left": 150,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_pump",
+      "top": 260,
+      "left": 300,
+      "attrs": { "color": "blue", "label": "Pompe a eau" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led",
+      "top": 260,
+      "left": 250,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_water_level",
+      "top": 120,
+      "left": -180,
+      "attrs": { "color": "green", "label": "Niveau Eau (Presse = OK)" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "esp:3V3", "pot_soil:VCC", "red", [ "v0" ] ],
+    [ "esp:GND.1", "pot_soil:GND", "black", [ "v0" ] ],
+    [ "pot_soil:SIG", "esp:D34", "green", [ "v0" ] ],
+
+    [ "esp:3V3", "dht22:VCC", "red", [ "v0" ] ],
+    [ "esp:GND.1", "dht22:GND", "black", [ "v0" ] ],
+    [ "dht22:SDA", "esp:D4", "orange", [ "v0" ] ],
+
+    [ "esp:VIN", "relay:VCC", "red", [ "v0" ] ],
+    [ "esp:GND.2", "relay:GND", "black", [ "v0" ] ],
+    [ "esp:D23", "relay:IN", "purple", [ "v0" ] ],
+
+    [ "relay:NO", "r_led:1", "blue", [ "v0" ] ],
+    [ "r_led:2", "led_pump:A", "blue", [ "v0" ] ],
+    [ "led_pump:C", "esp:GND.2", "black", [ "v0" ] ],
+
+    [ "esp:D19", "btn_water_level:2.1", "cyan", [ "v0" ] ],
+    [ "esp:GND.1", "btn_water_level:1.1", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
