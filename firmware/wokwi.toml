@@ -1,0 +1,4 @@
+[wokwi]
+version = 1
+firmware = "irrigation_esp32/irrigation_esp32.ino"
+elf = "build/irrigation_esp32.ino.elf"

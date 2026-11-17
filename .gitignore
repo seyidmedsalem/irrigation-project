@@ -1,0 +1,35 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Database & Storage
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+data/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Build output
+dist/
+build/
+.cache/
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Mosquitto data
+mosquitto/data/
+mosquitto/log/
+
+# IDE / tooling
+.idea/
+.claude/

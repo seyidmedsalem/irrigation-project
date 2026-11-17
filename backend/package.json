@@ -1,0 +1,25 @@
+{
+  "name": "smart-irrigation-backend",
+  "version": "1.0.0",
+  "description": "API REST, client MQTT, WebSocket et base de données pour système d'arrosage intelligent",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/seed.js",
+    "simulator": "node src/services/deviceSimulator.js"
+  },
+  "keywords": ["iot", "irrigation", "esp32", "mqtt", "express", "socket.io", "sqlite"],
+  "author": "Smart Irrigation Team",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "mqtt": "^5.10.1",
+    "node-cron": "^3.0.3",
+    "socket.io": "^4.7.5"
+  }
+}
