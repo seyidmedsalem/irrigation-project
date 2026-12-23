@@ -1,4 +1,7 @@
 const db = require('../config/db');
+const { isValidTime } = require('../utils/validation');
+
+const TIME_ERROR = 'L\'heure doit être au format HH:MM, entre 00:00 et 23:59 (ex: "07:00").';
 
 const scheduleController = {
   getSchedules: (req, res) => {
@@ -27,8 +30,8 @@ const scheduleController = {
 
       const { heure, jours, duree, actif } = req.body;
 
-      if (!heure || !/^\d{2}:\d{2}$/.test(heure)) {
-        return res.status(400).json({ error: 'L\'heure doit être au format HH:MM (ex: "07:00").' });
+      if (!isValidTime(heure)) {
+        return res.status(400).json({ error: TIME_ERROR });
       }
 
       const safeDuration = duree ? Math.min(Math.max(Number(duree), 5), 60) : 15;
@@ -62,6 +65,10 @@ const scheduleController = {
       }
 
       const { heure, jours, duree, actif } = req.body;
+
+      if (heure && !isValidTime(heure)) {
+        return res.status(400).json({ error: TIME_ERROR });
+      }
 
       const updatedHeure = heure || schedule.heure;
       const updatedJours = jours !== undefined ? jours : schedule.jours;

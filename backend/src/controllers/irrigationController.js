@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const { sendPumpCommand, sendDeviceConfig } = require('../config/mqtt');
 const { broadcastPumpState } = require('../socket');
+const { configError } = require('../utils/validation');
 
 const irrigationController = {
   controlPump: (req, res) => {
@@ -24,11 +25,19 @@ const irrigationController = {
       const sent = sendPumpCommand(device.device_key, cleanCmd, safeDuration);
 
       if (cleanCmd === 'ON') {
-        // Enregistrer le début de l'arrosage manuel
-        db.run(
-          `INSERT INTO irrigation_logs (device_id, debut, duree, declencheur, statut) VALUES (?, CURRENT_TIMESTAMP, ?, 'manuel', 'EN_COURS')`,
-          [device.id, safeDuration]
+        // Un second « ON » prolonge l'arrosage en cours sur l'ESP32 : on garde alors le même log.
+        // Au-delà de 60 s (durée maximale), un log encore ouvert est un arrosage jamais confirmé.
+        const running = db.queryOne(
+          `SELECT id FROM irrigation_logs
+           WHERE device_id = ? AND statut = 'EN_COURS' AND debut >= datetime('now', '-60 seconds') LIMIT 1`,
+          [device.id]
         );
+        if (!running) {
+          db.run(
+            `INSERT INTO irrigation_logs (device_id, debut, duree, declencheur, statut) VALUES (?, CURRENT_TIMESTAMP, ?, 'manuel', 'EN_COURS')`,
+            [device.id, safeDuration]
+          );
+        }
         broadcastPumpState(device.device_key, 'ON');
       } else {
         // Clôturer l'arrosage en cours
@@ -67,6 +76,11 @@ const irrigationController = {
       const device = db.queryOne('SELECT * FROM devices WHERE id = ? AND user_id = ?', [deviceId, req.user.id]);
       if (!device) {
         return res.status(404).json({ error: 'Appareil non trouvé.' });
+      }
+
+      const invalid = configError({ seuil: threshold, mode });
+      if (invalid) {
+        return res.status(400).json({ error: invalid });
       }
 
       const newThreshold = threshold !== undefined ? Number(threshold) : device.seuil_humidite;
