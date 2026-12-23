@@ -7,7 +7,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node src/seed.js",
-    "simulator": "node src/services/deviceSimulator.js"
+    "simulator": "node src/services/deviceSimulator.js",
+    "test": "node --test \"test/*.test.js\""
   },
   "keywords": ["iot", "irrigation", "esp32", "mqtt", "express", "socket.io", "sqlite"],
   "author": "Smart Irrigation Team",
