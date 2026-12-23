@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { MAX_PUMP_SECONDS } from '../utils/pump.js';
 
 export default function PumpControl({
   isPumpActive = false,
@@ -145,7 +146,7 @@ export default function PumpControl({
           <input
             type="range"
             min="5"
-            max="60"
+            max={MAX_PUMP_SECONDS}
             step="5"
             value={duration}
             onChange={(e) => setDuration(Number(e.target.value))}

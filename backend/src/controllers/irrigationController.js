@@ -1,7 +1,7 @@
 const db = require('../config/db');
 const { sendPumpCommand, sendDeviceConfig } = require('../config/mqtt');
 const { broadcastPumpState } = require('../socket');
-const { configError } = require('../utils/validation');
+const { MAX_PUMP_SECONDS, configError, pumpSeconds } = require('../utils/validation');
 
 const irrigationController = {
   controlPump: (req, res) => {
@@ -19,18 +19,18 @@ const irrigationController = {
       }
 
       const cleanCmd = cmd.toUpperCase();
-      const safeDuration = duration ? Math.min(Math.max(Number(duration), 1), 60) : 15;
+      const safeDuration = pumpSeconds(duration, 1);
 
       // Envoyer la commande MQTT vers l'ESP32
       const sent = sendPumpCommand(device.device_key, cleanCmd, safeDuration);
 
       if (cleanCmd === 'ON') {
         // Un second « ON » prolonge l'arrosage en cours sur l'ESP32 : on garde alors le même log.
-        // Au-delà de 60 s (durée maximale), un log encore ouvert est un arrosage jamais confirmé.
+        // Au-delà de la durée maximale, un log encore ouvert est un arrosage jamais confirmé.
         const running = db.queryOne(
           `SELECT id FROM irrigation_logs
-           WHERE device_id = ? AND statut = 'EN_COURS' AND debut >= datetime('now', '-60 seconds') LIMIT 1`,
-          [device.id]
+           WHERE device_id = ? AND statut = 'EN_COURS' AND debut >= datetime('now', ?) LIMIT 1`,
+          [device.id, `-${MAX_PUMP_SECONDS} seconds`]
         );
         if (!running) {
           db.run(

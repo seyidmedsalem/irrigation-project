@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const { sendPumpCommand } = require('../config/mqtt');
 const { broadcastPumpState } = require('../socket');
+const { pumpSeconds } = require('../utils/validation');
 
 function checkAndRunSchedules() {
   const now = new Date();
@@ -23,15 +24,17 @@ function checkAndRunSchedules() {
   for (const item of schedules) {
     const daysList = item.jours.split(',').map(d => d.trim());
     if (daysList.includes(currentDay)) {
-      console.log(`[PLANIFICATEUR] Exécution programmée pour "${item.device_nom}" (${item.device_key}) - Durée: ${item.duree}s`);
+      // Un planning enregistré avant la limite de 30 s peut encore demander plus
+      const duree = pumpSeconds(item.duree, 5);
+      console.log(`[PLANIFICATEUR] Exécution programmée pour "${item.device_nom}" (${item.device_key}) - Durée: ${duree}s`);
 
       // Envoyer commande MQTT
-      sendPumpCommand(item.device_key, 'ON', item.duree);
+      sendPumpCommand(item.device_key, 'ON', duree);
 
       // Enregistrer le log d'arrosage
       db.run(
         `INSERT INTO irrigation_logs (device_id, debut, duree, declencheur, statut) VALUES (?, CURRENT_TIMESTAMP, ?, 'planning', 'EN_COURS')`,
-        [item.device_id, item.duree]
+        [item.device_id, duree]
       );
 
       broadcastPumpState(item.device_key, 'ON');
@@ -52,7 +55,7 @@ function checkAndRunSchedules() {
             [log.id]
           );
         }
-      }, item.duree * 1000);
+      }, duree * 1000);
     }
   }
 }
