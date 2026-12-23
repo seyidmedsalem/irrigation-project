@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MAX_PUMP_SECONDS } from '../utils/pump.js';
 
 const DAYS_NAMES = [
   { id: '1', label: 'Lun' },
@@ -148,7 +149,7 @@ export default function SchedulesModal({
               <input
                 type="number"
                 min="5"
-                max="60"
+                max={MAX_PUMP_SECONDS}
                 value={duree}
                 onChange={(e) => setDuree(e.target.value)}
                 required
