@@ -1,5 +1,7 @@
 const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { api, broker, db, events, fromDevice, newUser, reset } = require('./helpers');
 
 beforeEach(reset);
@@ -27,11 +29,20 @@ test("démarrer puis arrêter la pompe envoie les ordres et tient l'historique",
   assert.deepEqual(events.filter((e) => e.name === 'pump:state').map((e) => e.data.state), ['ON', 'OFF']);
 });
 
-test('la durée reste entre 1 et 60 secondes, 15 par défaut', async () => {
+test('la durée reste entre 1 et 30 secondes, 15 par défaut', async () => {
   const user = await newUser();
-  for (const [duration, expected] of [[600, 60], [-5, 1], [undefined, 15]]) {
+  for (const [duration, expected] of [[600, 30], [-5, 1], [undefined, 15], ['abc', 15]]) {
     assert.equal((await pump(user, { cmd: 'ON', duration })).body.duration, expected);
   }
+});
+
+test("le serveur, le site et l'ESP32 ont la même durée maximale", async () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, '../..', file), 'utf8');
+  const firmware = read('firmware/irrigation_esp32/irrigation_esp32.ino').match(/MAX_PUMP_RUN_MS = (\d+)/)[1] / 1000;
+  const site = Number(read('frontend/src/utils/pump.js').match(/MAX_PUMP_SECONDS = (\d+)/)[1]);
+  const user = await newUser();
+  assert.equal(site, firmware);
+  assert.equal((await pump(user, { cmd: 'ON', duration: 9999 })).body.duration, firmware);
 });
 
 test('une commande inconnue est refusée', async () => {

@@ -1,3 +1,7 @@
+// Limite de sécurité de l'ESP32 (MAX_PUMP_RUN_MS dans le firmware)
+const MAX_PUMP_SECONDS = 30;
+const DEFAULT_PUMP_SECONDS = 15;
+
 const MODES = ['auto', 'manual'];
 
 /** Renvoie un message d'erreur, ou null si les réglages fournis sont valides. */
@@ -19,4 +23,10 @@ function isValidTime(heure) {
   return typeof heure === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(heure);
 }
 
-module.exports = { configError, isValidTime };
+/** Ramène une durée d'arrosage entre `min` et la limite de l'ESP32 ; 15 s si elle est absente ou illisible. */
+function pumpSeconds(value, min) {
+  const seconds = Number(value);
+  return seconds ? Math.min(Math.max(seconds, min), MAX_PUMP_SECONDS) : DEFAULT_PUMP_SECONDS;
+}
+
+module.exports = { MAX_PUMP_SECONDS, configError, isValidTime, pumpSeconds };

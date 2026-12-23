@@ -15,7 +15,7 @@ test('créer, modifier et supprimer un planning', async () => {
   const url = `/devices/${user.device.id}/schedules`;
   const { status, body } = await add(user, { heure: '07:00', duree: 500 });
   assert.equal(status, 201);
-  assert.equal(body.schedule.duree, 60, 'durée plafonnée à 60 s');
+  assert.equal(body.schedule.duree, 30, 'durée plafonnée à 30 s');
   assert.equal(body.schedule.jours, '1,2,3,4,5,6,7');
 
   const updated = await api('PUT', `${url}/${body.schedule.id}`, { token: user.token, body: { actif: false } });
@@ -54,6 +54,18 @@ test('le planning démarre la pompe à l’heure, puis l’arrête après la dur
   t.mock.timers.tick(1);
   assert.deepEqual(commands(), ['ON', 'OFF']);
   assert.equal(log().statut, 'TERMINE');
+});
+
+test('un ancien planning de 60 s est ramené à la limite de la pompe', async (t) => {
+  const user = await newUser();
+  await add(user, { heure: '07:00', jours: '1' });
+  db.run('UPDATE schedules SET duree = 60'); // enregistré avant la limite de 30 s
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: MONDAY });
+  checkAndRunSchedules();
+  assert.equal(broker.published[0].payload.duration, 30);
+  assert.equal(db.queryOne('SELECT duree FROM irrigation_logs WHERE device_id = ?', [user.device.id]).duree, 30);
+  t.mock.timers.tick(30_000);
+  assert.deepEqual(commands(), ['ON', 'OFF']);
 });
 
 test('rien ne démarre un autre jour, à une autre heure ou si le planning est désactivé', async (t) => {

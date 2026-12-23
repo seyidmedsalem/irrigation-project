@@ -172,7 +172,7 @@ cd backend && npm install && npm test
 cd frontend && npm install && npm test
 ```
 
-Les 41 tests couvrent la connexion et les jetons, le cloisonnement des données entre utilisateurs, les messages MQTT,
+Les 43 tests couvrent la connexion et les jetons, le cloisonnement des données entre utilisateurs, les messages MQTT,
 les alertes, la commande de la pompe, les plannings et les statistiques. Ils utilisent une base SQLite temporaire
 et un faux client MQTT. GitHub Actions les relance à chaque push sur `main` et à chaque pull request.
 

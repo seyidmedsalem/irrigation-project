@@ -73,6 +73,7 @@ Base URL : `http://localhost:5000/api`
   ```json
   { "cmd": "ON", "duration": 20 }
   ```
+- **Durée :** de 1 à 30 secondes, la limite de sécurité de l'ESP32 (15 par défaut).
 
 #### `PUT /devices/:id/config`
 - **Rôle :** Modifier le seuil d'humidité et le mode de fonctionnement.
