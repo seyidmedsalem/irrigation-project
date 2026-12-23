@@ -1,5 +1,7 @@
 # 🌱 Système d'Arrosage Intelligent IoT (ESP32 • MQTT • Web Dashboard)
 
+[![CI](https://github.com/seyidmedsalem/irrigation-project/actions/workflows/ci.yml/badge.svg)](https://github.com/seyidmedsalem/irrigation-project/actions/workflows/ci.yml)
+
 Système complet de bout en bout pour la surveillance et l'automatisation de l'arrosage de plantes ou de cultures maraîchères, associant un microcontrôleur **ESP32**, un broker **MQTT Mosquitto**, un backend **Node.js (API REST + WebSockets)** et une interface web moderne **React**.
 
 ---
@@ -158,6 +160,23 @@ Vous pouvez tester l'ESP32 directement dans votre navigateur :
 2. **Protection marche à sec :** Arrêt immédiat de la pompe si le capteur de niveau d'eau signale un réservoir vide.
 3. **Mode Secours (Offline Fallback) :** Si la connexion Wi-Fi ou MQTT est coupée, l'ESP32 continue d'assurer les cycles d'arrosage localement selon la dernière consigne.
 4. **Sécurité Web :** Hachage des mots de passe (bcrypt/scrypt), authentification par jetons JWT signés et requêtes SQL préparées.
+
+---
+
+## ✅ Tests Automatiques
+
+Prérequis : Node.js 22.13 ou plus récent. Ni broker MQTT, ni ESP32, ni base de données à installer.
+
+```bash
+cd backend && npm install && npm test
+cd frontend && npm install && npm test
+```
+
+Les 36 tests couvrent la connexion et les jetons, le cloisonnement des données entre utilisateurs, les messages MQTT,
+les alertes, la commande de la pompe, les plannings et les statistiques. Ils utilisent une base SQLite temporaire
+et un faux client MQTT. GitHub Actions les relance à chaque push sur `main` et à chaque pull request.
+
+Le firmware de l'ESP32 n'est pas couvert par ces tests : il se vérifie avec Wokwi ou sur le montage réel.
 
 ---
 

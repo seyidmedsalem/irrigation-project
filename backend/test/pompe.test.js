@@ -1,0 +1,64 @@
+const { test, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { api, broker, db, events, fromDevice, newUser, reset } = require('./helpers');
+
+beforeEach(reset);
+
+const logs = (device) => db.queryAll('SELECT * FROM irrigation_logs WHERE device_id = ? ORDER BY id', [device.id]);
+const pump = ({ token, device }, body) => api('POST', `/devices/${device.id}/pump`, { token, body });
+
+test("démarrer puis arrêter la pompe envoie les ordres et tient l'historique", async () => {
+  const user = await newUser();
+  const on = await pump(user, { cmd: 'on', duration: 20 });
+  assert.equal(on.status, 200);
+  assert.equal(on.body.mqttSent, true);
+  assert.deepEqual(broker.published[0], {
+    topic: `irrigation/${user.device.device_key}/pump/cmd`, payload: { cmd: 'ON', duration: 20 }, options: { qos: 1 }
+  });
+  assert.equal(logs(user.device)[0].statut, 'EN_COURS');
+  assert.equal(logs(user.device)[0].declencheur, 'manuel');
+
+  // Arrosage commencé il y a 12 secondes
+  db.run("UPDATE irrigation_logs SET debut = datetime('now', '-12 seconds') WHERE device_id = ?", [user.device.id]);
+  await pump(user, { cmd: 'OFF' });
+  const [log] = logs(user.device);
+  assert.equal(log.statut, 'TERMINE');
+  assert.ok(log.duree >= 11 && log.duree <= 14, `durée : ${log.duree}`);
+  assert.deepEqual(events.filter((e) => e.name === 'pump:state').map((e) => e.data.state), ['ON', 'OFF']);
+});
+
+test('la durée reste entre 1 et 60 secondes, 15 par défaut', async () => {
+  const user = await newUser();
+  for (const [duration, expected] of [[600, 60], [-5, 1], [undefined, 15]]) {
+    assert.equal((await pump(user, { cmd: 'ON', duration })).body.duration, expected);
+  }
+});
+
+test('une commande inconnue est refusée', async () => {
+  const user = await newUser();
+  assert.equal((await pump(user, { cmd: 'INONDER' })).status, 400);
+  assert.equal((await pump(user, {})).status, 400);
+  assert.equal(broker.published.length, 0);
+});
+
+test("l'API signale que l'ordre n'est pas parti si le broker est déconnecté", async () => {
+  const user = await newUser();
+  broker.connected = false;
+  assert.equal((await pump(user, { cmd: 'ON' })).body.mqttSent, false);
+});
+
+test("la confirmation de l'ESP32 ne crée pas de doublon dans l'historique", async () => {
+  const user = await newUser();
+  await pump(user, { cmd: 'ON' });
+  fromDevice(user.device.device_key, 'pump/state', { state: 'ON' });
+  assert.equal(logs(user.device).length, 1);
+  fromDevice(user.device.device_key, 'pump/state', { state: 'OFF' });
+  assert.equal(logs(user.device)[0].statut, 'TERMINE');
+});
+
+test("un arrosage décidé par l'ESP32 est enregistré comme automatique", async () => {
+  const { device } = await newUser();
+  fromDevice(device.device_key, 'pump/state', 'on'); // texte simple, sans JSON
+  assert.equal(logs(device)[0].declencheur, 'auto');
+  assert.equal(logs(device)[0].statut, 'EN_COURS');
+});
