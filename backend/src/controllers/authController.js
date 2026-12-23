@@ -32,6 +32,32 @@ function comparePassword(password, storedHash) {
   return false;
 }
 
+/** Crée l'utilisateur et son appareil par défaut : les deux, ou aucun en cas d'erreur. */
+function createAccount(nom, email, hashedPassword) {
+  db.exec('BEGIN');
+  try {
+    const userId = db.run(
+      'INSERT INTO users (nom, email, mot_de_passe_hash, role) VALUES (?, ?, ?, ?)',
+      [nom, email, hashedPassword, 'user']
+    ).lastInsertRowid;
+
+    // La clé habituelle peut déjà appartenir à un ESP32 enregistré automatiquement
+    let deviceKey = `esp32-garden-${userId.toString().padStart(2, '0')}`;
+    if (db.queryOne('SELECT id FROM devices WHERE device_key = ?', [deviceKey])) {
+      deviceKey += `-${crypto.randomBytes(3).toString('hex')}`;
+    }
+    db.run(
+      'INSERT INTO devices (user_id, nom, device_key, emplacement, seuil_humidite, mode, statut) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [userId, 'Jardin Principal', deviceKey, 'Extérieur Sud', 35.0, 'auto', 'offline']
+    );
+    db.exec('COMMIT');
+    return userId;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
 const authController = {
   register: (req, res) => {
     try {
@@ -51,19 +77,7 @@ const authController = {
       }
 
       const hashedPassword = hashPassword(mot_de_passe);
-      const result = db.run(
-        'INSERT INTO users (nom, email, mot_de_passe_hash, role) VALUES (?, ?, ?, ?)',
-        [nom.trim(), email.toLowerCase().trim(), hashedPassword, 'user']
-      );
-
-      const userId = result.lastInsertRowid;
-
-      // Création automatique d'un appareil par défaut pour l'utilisateur
-      const defaultDeviceKey = `esp32-garden-${userId.toString().padStart(2, '0')}`;
-      db.run(
-        'INSERT INTO devices (user_id, nom, device_key, emplacement, seuil_humidite, mode, statut) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [userId, 'Jardin Principal', defaultDeviceKey, 'Extérieur Sud', 35.0, 'auto', 'offline']
-      );
+      const userId = createAccount(nom.trim(), email.toLowerCase().trim(), hashedPassword);
 
       const token = signToken({ id: userId, email: email.toLowerCase().trim(), nom: nom.trim(), role: 'user' });
 
