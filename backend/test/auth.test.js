@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { api, db, newUser } = require('./helpers');
+const { api, db, fromDevice, newUser } = require('./helpers');
 const { signToken } = require('../src/middlewares/auth');
 
 test("l'inscription crée un compte, un jeton et un appareil par défaut", async () => {
@@ -53,4 +53,24 @@ test('les routes protégées refusent un jeton absent, falsifié ou expiré', as
   for (const bad of [undefined, 'nimporte.quoi', `${header}.${forged}.${signature}`, signToken({ id: 1 }, -10)]) {
     assert.equal((await api('GET', '/devices', { token: bad })).status, 401);
   }
+});
+
+test("l'inscription fonctionne même si la clé de l'appareil par défaut est déjà prise", async () => {
+  await newUser();
+  const nextId = db.queryOne('SELECT MAX(id) AS id FROM users').id + 1;
+  const taken = `esp32-garden-${String(nextId).padStart(2, '0')}`;
+  fromDevice(taken, 'data', { soil: 50 }); // un ESP32 s'est déjà annoncé avec cette clé
+
+  const { token, device } = await newUser();
+  assert.ok(token);
+  assert.notEqual(device.device_key, taken);
+});
+
+test("une inscription qui échoue ne laisse pas de compte à moitié créé", async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const body = { nom: 'Test', email: 'panne@test.local', mot_de_passe: 'motdepasse' };
+  db.exec("CREATE TRIGGER panne BEFORE INSERT ON devices BEGIN SELECT RAISE(ABORT, 'panne simulée'); END");
+  assert.equal((await api('POST', '/auth/register', { body })).status, 500);
+  db.exec('DROP TRIGGER panne');
+  assert.equal((await api('POST', '/auth/register', { body })).status, 201);
 });

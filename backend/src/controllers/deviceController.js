@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { sendDeviceConfig } = require('../config/mqtt');
+const { configError } = require('../utils/validation');
 
 const deviceController = {
   getDevices: (req, res) => {
@@ -38,6 +39,11 @@ const deviceController = {
         return res.status(400).json({ error: 'Le nom et la clé unique (device_key) sont requis.' });
       }
 
+      const invalid = configError({ seuil: seuil_humidite, mode });
+      if (invalid) {
+        return res.status(400).json({ error: invalid });
+      }
+
       const existing = db.queryOne('SELECT id FROM devices WHERE device_key = ?', [device_key.trim()]);
       if (existing) {
         return res.status(409).json({ error: 'Cette clé d\'appareil (device_key) est déjà enregistrée.' });
@@ -73,6 +79,11 @@ const deviceController = {
       }
 
       const { nom, emplacement, seuil_humidite, mode } = req.body;
+
+      const invalid = configError({ seuil: seuil_humidite, mode });
+      if (invalid) {
+        return res.status(400).json({ error: invalid });
+      }
 
       const updatedNom = nom !== undefined ? nom.trim() : device.nom;
       const updatedEmplacement = emplacement !== undefined ? emplacement.trim() : device.emplacement;

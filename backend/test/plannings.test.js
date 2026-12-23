@@ -26,9 +26,17 @@ test('créer, modifier et supprimer un planning', async () => {
   assert.deepEqual((await api('GET', url, { token: user.token })).body.schedules, []);
 });
 
-test('une heure mal écrite est refusée', async () => {
+test('une heure mal écrite ou impossible est refusée, à la création comme à la modification', async () => {
   const user = await newUser();
-  for (const heure of [undefined, '7h', '7:00']) assert.equal((await add(user, { heure })).status, 400);
+  const { body } = await add(user, { heure: '23:59' });
+  const url = `/devices/${user.device.id}/schedules`;
+  for (const heure of ['7h', '7:00', '25:99', '24:00', '07:60']) {
+    assert.equal((await add(user, { heure })).status, 400, `création ${heure}`);
+    assert.equal((await api('PUT', `${url}/${body.schedule.id}`, { token: user.token, body: { heure } })).status, 400, `modification ${heure}`);
+  }
+  assert.equal((await add(user, {})).status, 400);
+  const { schedules } = (await api('GET', url, { token: user.token })).body;
+  assert.deepEqual(schedules.map((s) => s.heure), ['23:59']);
 });
 
 test('le planning démarre la pompe à l’heure, puis l’arrête après la durée prévue', async (t) => {

@@ -56,6 +56,23 @@ test("la confirmation de l'ESP32 ne crée pas de doublon dans l'historique", asy
   assert.equal(logs(user.device)[0].statut, 'TERMINE');
 });
 
+test("un second « démarrer » prolonge l'arrosage au lieu d'en créer un autre", async () => {
+  const user = await newUser();
+  await pump(user, { cmd: 'ON' });
+  await pump(user, { cmd: 'ON' });
+  assert.equal(broker.published.length, 2, "l'ESP32 reçoit bien les deux ordres");
+  await pump(user, { cmd: 'OFF' });
+  assert.deepEqual(logs(user.device).map((l) => l.statut), ['TERMINE']);
+});
+
+test("un ancien arrosage jamais confirmé n'empêche pas d'en enregistrer un nouveau", async () => {
+  const user = await newUser();
+  await pump(user, { cmd: 'ON' });
+  db.run("UPDATE irrigation_logs SET debut = datetime('now', '-1 hours') WHERE device_id = ?", [user.device.id]);
+  await pump(user, { cmd: 'ON' });
+  assert.equal(logs(user.device).length, 2);
+});
+
 test("un arrosage décidé par l'ESP32 est enregistré comme automatique", async () => {
   const { device } = await newUser();
   fromDevice(device.device_key, 'pump/state', 'on'); // texte simple, sans JSON

@@ -47,6 +47,23 @@ test("changer le seuil l'enregistre et l'envoie à l'ESP32", async () => {
   assert.equal(db.queryOne('SELECT seuil_humidite AS s FROM devices WHERE id = ?', [device.id]).s, 42);
 });
 
+test('un seuil ou un mode invalide est refusé partout, sans rien envoyer', async () => {
+  const { token, device } = await newUser();
+  for (const seuil of ['abc', '', null, -1, 500]) {
+    const label = JSON.stringify(seuil);
+    assert.equal((await api('PUT', `/devices/${device.id}/config`, { token, body: { threshold: seuil } })).status, 400, `config ${label}`);
+    assert.equal((await api('PUT', `/devices/${device.id}`, { token, body: { seuil_humidite: seuil } })).status, 400, `appareil ${label}`);
+    assert.equal((await api('POST', '/devices', { token, body: { nom: 'X', device_key: 'refuse', seuil_humidite: seuil } })).status, 400, `création ${label}`);
+  }
+  assert.equal((await api('PUT', `/devices/${device.id}/config`, { token, body: { mode: 'turbo' } })).status, 400);
+  assert.equal(broker.published.length, 0);
+  assert.deepEqual((await api('GET', '/devices', { token })).body.devices, [device]);
+
+  for (const body of [{ threshold: 0 }, { threshold: 100 }, { mode: 'manual' }]) {
+    assert.equal((await api('PUT', `/devices/${device.id}/config`, { token, body })).status, 200);
+  }
+});
+
 test("renommer un appareil n'envoie rien à l'ESP32", async () => {
   const { token, device } = await newUser();
   const res = await api('PUT', `/devices/${device.id}`, { token, body: { nom: 'Potager' } });
